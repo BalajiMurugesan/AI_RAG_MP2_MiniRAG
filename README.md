@@ -1,3 +1,5 @@
+# AI_RAG_MP2_MiniRAG
+
 # MP2 · Mini-RAG — Ask Your Documents
 
 > *Mini Project 2 · Week 9 deliverable · Phase 2 (Retrieval / RAG)
