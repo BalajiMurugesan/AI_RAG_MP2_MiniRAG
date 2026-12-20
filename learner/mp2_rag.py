@@ -58,9 +58,9 @@ questions = {}
 CORPUS_DIR        = Path(__file__).parent / "corpus"
 DATA_DIR          = Path(__file__).parent / "data"
 COLLECTION_NAME   = "mp2_sherlock"
-EMBEDDING_MODEL   = "text-embedding-3-small"
-EMBEDDING_DIM     = 1536
-CHAT_MODEL        = "gpt-4o-mini"
+EMBEDDING_MODEL   = "text-embedding-3-large"
+EMBEDDING_DIM     = 3072
+CHAT_MODEL        = "gpt-5.1"
 TARGET_CHUNK_SIZE = 500   # characters
 CHUNK_OVERLAP     = 80    # characters
 
@@ -356,10 +356,10 @@ def validate_against(jsonl_path: Path) -> None:
         cited_sources = {cit["source"] for cit in result["citations"]}
         source_hit = q["expected_source"] in cited_sources
 
-        ans_lower = result["answer"].lower()
-        print(f"Answer ::: {ans_lower}")
+        #ans_lower = result["answer"].lower()
+        #print(f"Answer ::: {ans_lower}")
         #print(f"Facts ::: {fact.lower()}")
-        facts_hit = sum(1 for fact in q.get("expected_facts", []) if fact.lower() in ans_lower)
+        facts_hit = sum(1 for fact in q.get("expected_facts", []) if fact.lower() in result["answer"])
         facts_total = len(q.get("expected_facts", []))
 
         verdict = "✓" if source_hit else "✗"
@@ -385,7 +385,7 @@ def cmd_ingest() -> None:
     logger.info("→ Chunking…")
     all_chunks: list[dict[str, Any]] = []
     for doc in docs:
-        chunks = chunk_document_hybrid(doc)
+        chunks = chunk_document(doc)
         all_chunks.extend(chunks)
         logger.info(f"  {doc['source']}: {len(chunks)} chunks")
 
