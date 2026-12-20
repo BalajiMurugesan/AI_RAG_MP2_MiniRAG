@@ -1,153 +1,160 @@
 # AI_RAG_MP2_MiniRAG
 
-# MP2 · Mini-RAG — Ask Your Documents
+Mini Project 2 (Week 9) — an end-to-end Mini RAG build over a small Sherlock Holmes corpus.
 
-> *Mini Project 2 · Week 9 deliverable · Phase 2 (Retrieval / RAG)
-> ~5-6 hours over 2-3 sittings.*
+Pipeline: **load corpus -> chunk -> embed -> store in Qdrant -> retrieve -> generate grounded answer**.
 
-A standalone end-to-end RAG build. Mirrors the capstone's core retrieval
-loop at small scale, on a small public-domain corpus distinct from the
-capstone. The point is integration: prove you can compose W6-W9 from a
-blank file.
+## Repository structure
 
----
+```text
+.
+├── README.md
+├── mp2_reflection.md
+└── learner/
+    ├── mp2_rag.py                  # Main RAG script (ingest / ask / validate)
+    ├── mp2_rag_starter.ipynb       # Notebook version / scratchpad
+    ├── requirements.txt            # Python dependencies
+    ├── .env.example                # Environment variable template
+    ├── MP2_FAQ.md                  # FAQ / troubleshooting
+    ├── corpus/                     # Sherlock Holmes story text files
+    │   ├── 01_red_headed_league.txt
+    │   ├── 02_speckled_band.txt
+    │   ├── 03_blue_carbuncle.txt
+    │   ├── 04_engineers_thumb.txt
+    │   └── 05_scandal_in_bohemia.txt
+    └── data/
+        ├── predefined_questions.jsonl
+        └── learner_questions.jsonl
+```
 
-## Bundle contents
+## Prerequisites
 
-### For learners
+- Python 3.10+ (3.11 recommended)
+- An OpenAI API key
+- A Qdrant instance (Qdrant Cloud free tier or local Docker)
 
-| File | Purpose |
-|---|---|
-| `learner/MP2_Brief.md` | What to build, how to submit |
-| `learner/mp2_rag_starter.py` | Skeleton with 7 TODO functions |
-| `learner/corpus/*.txt` | 5 Sherlock Holmes story summaries (public domain) |
-| `learner/data/predefined_questions.jsonl` | 2 golden questions to validate against |
-| `learner/data/learner_questions.jsonl` | Template for your 3 questions |
-| `learner/requirements.txt` | Python dependencies |
-| `learner/.env.example` | Environment template (OpenAI + Qdrant) |
-| `learner/MP2_FAQ.md` | Anticipated questions + answers |
+## 1) Setup
 
-### For instructors / graders
-
-| File | Purpose |
-|---|---|
-| `instructor/MP2_Rubric.md` | 4-dimension × 1-4 scoring rubric (generous) |
-| `instructor/MP2_Reference_Solution.py` | Complete working implementation (~300 lines) |
-| `instructor/MP2_Solution_Document.md` | Reference walkthrough + grading hints |
-| `instructor/MP2_Sample_Submission.md` | What 3.8/4.0 looks like (calibration tool) |
-
----
-
-## At a glance
-
-- **Project:** First end-to-end RAG over a small corpus (load → chunk → embed → Qdrant → retrieve → answer)
-- **Corpus:** 5 Sherlock Holmes story summaries (~3-5 KB each, public domain)
-- **Stack:** OpenAI (`gpt-4o-mini` + `text-embedding-3-small`) + Qdrant
-- **Effort:** ~5-6 hours
-- **Spend:** ~$0.05 - $0.20 in OpenAI API calls
-- **Submission:** Working script + 5 sample Q&A pairs + 1-page reflection
-- **Stretch (optional):** W9 hybrid + cross-encoder rerank
-
----
-
-## Where this fits in the curriculum
-
-MP2 sits at **Phase 2 mid-point** — paired with W9's first DANGER ZONE
-week. Per the curriculum master, it's a standalone integrative build
-that mirrors the capstone's core loop at small scale, *deliberately
-separate* from the capstone repo so learners have a distinct portfolio
-artefact.
-
-| W6-W9 skill | How MP2 exercises it |
-|---|---|
-| W6 — Basic RAG | The core loop is exactly W6's |
-| W7 — Embeddings + Qdrant | Embed the corpus, store in Qdrant, search |
-| W8 — Structure-aware chunking | The recommended chunker uses paragraph + section boundaries |
-| W9 — Hybrid + rerank | Stretch path adds BM25+RRF and cross-encoder rerank |
-
-**No new concepts. No new tools. Just revision via integration.**
-
----
-
-## Quick-start (learner path)
+Run these commands from the repo root:
 
 ```bash
-cd learner/
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+cd learner
+
+# Create and activate a virtual environment
+python3 -m venv .venv
+source .venv/bin/activate        # macOS/Linux
+# .venv\Scripts\activate         # Windows (PowerShell)
+
+# Install project dependencies
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+
+# Extra packages used by mp2_rag.py (chunking/tokenization utilities)
+python -m pip install docling docling-core tiktoken pandas
+```
+
+> If you see a Docling/Pydantic import error like `AttributeError: force_full_page_ocr`,
+> it usually means incompatible/mixed `docling` and `pydantic` packages. Reinstall compatible versions in the same environment:
+>
+> ```bash
+> python -m pip uninstall -y docling docling-core docling-ibm-models docling-parse
+> python -m pip install --upgrade "pydantic>=2.10,<3" "docling>=2.15,<3" "docling-core>=2.15,<3"
+> ```
+
+## 2) Configure environment variables
+
+Create your `.env` from the template:
+
+```bash
+cd learner
 cp .env.example .env
-# Edit .env with your OPENAI_API_KEY and QDRANT_URL
-source .env
-
-# Fill in the 7 TODO functions in mp2_rag_starter.py
-# Rename it to mp2_rag.py when done
-
-python mp2_rag.py ingest        # one-time setup
-python mp2_rag.py validate      # check predefined questions
-python mp2_rag.py ask           # interactive Q&A
 ```
 
-Then write your 3 questions in `data/learner_questions.jsonl` and your
-reflection in `mp2_reflection.md`.
-
----
-
-## Quick-start (instructor path)
+Edit `learner/.env` and set your real values:
 
 ```bash
-cd instructor/
-# Reference solution is identical structure to the starter,
-# with all 7 TODOs filled in.
-
-python MP2_Reference_Solution.py ingest
-python MP2_Reference_Solution.py validate
-python MP2_Reference_Solution.py ask
+export OPENAI_API_KEY="sk-..."
+export QDRANT_URL="https://YOUR-CLUSTER-ID.qdrant.io:6333"
+export QDRANT_API_KEY="YOUR-QDRANT-API-KEY"
 ```
 
-Expected output: both predefined questions ✓ on source-match.
+Load the variables into your shell before running the script:
 
-For grading, read:
+```bash
+source .env
+```
 
-1. `MP2_Rubric.md` — the 4-dimension scoring
-2. `MP2_Solution_Document.md` — what to look for in submissions
-3. `MP2_Sample_Submission.md` — a calibrated 3.8/4.0 example
+Notes:
+- The `.env.example` uses `export ...` lines, so `source .env` works.
+- Do **not** commit your real `.env` (it is ignored by `.gitignore`).
+- For local Qdrant (Docker):
 
----
+```bash
+docker run -p 6333:6333 -v $(pwd)/qdrant_storage:/qdrant/storage qdrant/qdrant
+```
 
-## Corpus provenance
+Then set:
 
-The 5 stories in `learner/corpus/` are condensed summaries (in our own
-words) of Arthur Conan Doyle's *The Adventures of Sherlock Holmes*,
-published 1892 (public domain in all jurisdictions). The plots,
-characters, and named locations are public-domain ideas. The narration
-is original to this curriculum — we do not reproduce Doyle's prose.
+```bash
+export QDRANT_URL="http://localhost:6333"
+unset QDRANT_API_KEY
+```
 
-Files:
+## 3) Run the program
 
-- `01_red_headed_league.txt` — The Red-Headed League
-- `02_speckled_band.txt` — The Adventure of the Speckled Band
-- `03_blue_carbuncle.txt` — The Adventure of the Blue Carbuncle
-- `04_engineers_thumb.txt` — The Adventure of the Engineer's Thumb
-- `05_scandal_in_bohemia.txt` — A Scandal in Bohemia
+Run from the `learner/` directory (the script uses paths relative to itself).
 
-Learners are welcome to substitute their own corpus (the brief explains
-how). The Sherlock corpus is the default for cohort consistency in
-grading.
+### Ingest the corpus (build/rebuild Qdrant collection)
 
----
+```bash
+python mp2_rag.py ingest
+```
 
-## Cohort calibration expectations
+This loads `corpus/*.txt`, chunks the documents, creates embeddings, and upserts them into Qdrant.
 
-After ~5 submissions, expect grade distribution:
+### Ask questions interactively
 
-- 20% — distinction (3.5-4.0): one strong, one Stretch-completing
-- 60% — pass (3.0-3.4): the modal "did the work" group
-- 15% — pass with feedback (2.5-2.9): rushed but complete
-- 5%  — borderline or below: needs a conversation
+```bash
+python mp2_rag.py ask
+```
 
-If you're seeing mostly 4.0s or mostly 2.0s in your first batch,
-recalibrate against `MP2_Sample_Submission.md`.
+Type a question at the `?` prompt. Press Enter on an empty line (or Ctrl-C) to exit.
 
----
+### Validate against predefined questions
 
-*"You see, but you do not observe."* — Sherlock Holmes
+```bash
+python mp2_rag.py validate
+```
+
+This runs the questions in `data/predefined_questions.jsonl` and reports source/fact matches.
+If `data/learner_questions.jsonl` contains your own questions (not the placeholder), it validates those too.
+
+## 4) Expected workflow
+
+1. `source .env`
+2. `python mp2_rag.py ingest` (run once, or whenever you change chunking/corpus/collection settings)
+3. `python mp2_rag.py validate`
+4. `python mp2_rag.py ask`
+
+## Configuration (in `learner/mp2_rag.py`)
+
+Key settings near the top of `mp2_rag.py`:
+
+- `COLLECTION_NAME` — Qdrant collection name
+- `EMBEDDING_MODEL` / `EMBEDDING_DIM` — embedding model and vector size
+- `CHAT_MODEL` — chat model used for answer generation
+- `TARGET_CHUNK_SIZE` / `CHUNK_OVERLAP` — chunking parameters
+
+If you change the embedding model/dimension, re-run `python mp2_rag.py ingest` to recreate the collection with the matching vector size.
+
+## Troubleshooting
+
+- **`ModuleNotFoundError: No module named 'qdrant_client'`**: install deps in the active environment (`python -m pip install -r requirements.txt`) and make sure `python` points to that env (`which python`).
+- **`qdrant-client` / import name confusion**: the package is `qdrant-client`, but the Python import is `qdrant_client`.
+- **Docling `ValidationError` (input should be `DoclingDocument`, got `str`)**: pass a `DoclingDocument` to the chunker (`chunker.chunk(dl_doc=...)`), not a raw string.
+- **No/poor answers**: confirm ingestion completed, check the retrieved chunk text, and try a larger `k` during retrieval/validation.
+- **Secrets**: keep API keys in `learner/.env`; never commit `.env`.
+
+## Reflection
+
+See `mp2_reflection.md` for the project reflection/observations.
